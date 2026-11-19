@@ -289,7 +289,7 @@ fi
 package_tool --wrapper_config ${run_dir}/hammerdb.json --no_packages $to_no_pkg_install
 prtc=$?
 if [[ $prtc -ne 0 ]]; then
-	echo package installation using ${{TOOLS_BIN}}/package_tool was unsuccessful.
+	echo package installation using ${TOOLS_BIN}}/package_tool was unsuccessful.
 	exit $prtc
 fi
 
