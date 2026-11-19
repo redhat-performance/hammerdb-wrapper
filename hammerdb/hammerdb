@@ -57,10 +57,6 @@ fi
 test_name="hammerdb"
 export test_name
 
-## Disable selinux (only present on SELinux based distros such as RHEL)
-if [[ $detect_os != "ubuntu" ]]; then
-	command -v setenforce > /dev/null 2>&1 && setenforce 0
-fi
 tuned_original=""
 disks=none
 log_disks=""
@@ -100,6 +96,12 @@ attempt_tools_generic "wget"
 attempt_tools_generic "curl -L -O "
 attempt_tools_git
 
+os_type=$(${TOOLS_BIN}/detect_os)
+# Disable selinux (only present on SELinux based distros such as RHEL)
+if [[ $os_type != "ubuntu" ]]; then
+	command -v setenforce > /dev/null 2>&1 && setenforce 0
+fi
+
 usage()
 {
 	echo "$1 usge:"
@@ -137,7 +139,6 @@ ${TOOLS_BIN}/gather_data ${curdir}
 source ${TOOLS_BIN}/general_setup "$@"
 export to_pkg_tool_flags
 export to_no_pkg_install
-os_type=$(${TOOLS_BIN}/detect_os)
 if [[ $os_type == "ubuntu" ]]; then
 	to_tuned_setting="none"	
 fi
@@ -337,7 +338,7 @@ if [[ $to_tuned_setting != "none" ]]; then
 	tuned-adm profile $tuned_original
 fi
 ## Re-enable selinux (only present on SELinux based distros such as RHEL)
-if [[ $detect_os != "ubuntu" ]]; then
+if [[ $os_type != "ubuntu" ]]; then
 	command -v setenforce > /dev/null 2>&1 && setenforce 1
 fi
 $TOOLS_BIN/lvm_delete --lvm_vol hammerdb --lvm_grp hammerdb --mount_pnt /perf1
