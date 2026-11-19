@@ -154,7 +154,7 @@ create_and_mount_fs()
 		results=`${TOOLS_BIN}/grab_disks ${disks}`
 		if [ $? -ne 0 ]; then
 			echo grab disks failed.
-			exit $e_general
+			exit $E_GENERAL
 		fi
         	max_disks=`echo $results | cut -d: -f 2`
         	disks=`echo $results | cut -d: -f 1  | sed "s/,/ /g"`
@@ -172,13 +172,13 @@ create_and_mount_fs()
 	${TOOLS_BIN}/lvm_create --devices "${disks}" --lvm_vol hammerdb --lvm_grp hammerdb --wipefs
 	if [ $? -ne 0 ]; then
 		echo lvm create failed.
-		exit $e_general
+		exit $E_GENERAL
 	fi
 	mkdir -p /perf1
 	${TOOLS_BIN}/create_filesystem --fs_type $fs --mount_dir /perf1 --device /dev/hammerdb/hammerdb
 	if [ $? -ne 0 ]; then
 		echo filesystem create failed.
-		exit $e_general
+		exit $E_GENERAL
 	fi
 
 	if [[ $log_disks != "" ]]; then
@@ -188,12 +188,12 @@ create_and_mount_fs()
 		${TOOLS_BIN}/lvm_create --devices "${log_disks}" --lvm_vol log_hammerdb --lvm_grp log_hammerdb --wipefs
 		if [ $? -ne 0 ]; then
 			echo lvm create of log disk failed.
-			exit $e_general
+			exit $E_GENERAL
 		fi
 		${TOOLS_BIN}/create_filesystem --fs_type $fs --mount_dir /perf2 --device /dev/log_hammerdb/log_hammerdb
 		if [ $? -ne 0 ]; then
 			echo filesystem create for log failed.
-			exit $e_general
+			exit $E_GENERAL
 		fi
 	fi
 }
@@ -227,7 +227,7 @@ opts=$(getopt \
 )
 
 if [ $? -ne 0 ]; then
-	exit $e_parse_args
+	exit $E_PARSE_ARGS
 fi
 
 eval set --$opts
