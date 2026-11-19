@@ -144,7 +144,7 @@ if [[ $os_type == "ubuntu" ]]; then
 fi
 export os_type
 
-unset display
+unset DISPLAY
 users_to_run=""
 test="none"
 
