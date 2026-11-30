@@ -235,7 +235,7 @@ install_packages()
 		# and substitute it for the placeholder in the package list.
 		#
 		if [[ $db_type == "postgres" ]]; then
-			val=$(pkg_mgr list 2>/dev/null | grep -oE "postgresql[0-9]+-server" | sort -V | tail -1 | sed "s/postgresql//;s/-server//")
+			val=$($pkg_mgr list 2>/dev/null | grep -oE "postgresql[0-9]+-server" | sort -V | tail -1 | sed "s/postgresql//;s/-server//")
 			sed -i "s/postgresqlamamam/postgresql${val}/g" $pkg_file
 		fi
 	fi
