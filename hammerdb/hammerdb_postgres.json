@@ -7,6 +7,24 @@
             "glibc-langpack-en",
             "libpq"
         ],
+        "ubuntu": [
+	    "postgresql",
+	    "postgresql-contrib",
+	    "locales"
+        ],
+        "amzn": [
+            "postgresqlamamam",
+            "postgresqlamamam-contrib",
+            "postgresqlamamam-server",
+            "glibc-langpack-en",
+            "libpq"
+        ],
+        "azurelinux": [
+            "postgresql",
+            "postgresql-contrib",
+            "postgresql-server",
+            "libpq"
+        ],
         "pip": [
         ]
     }

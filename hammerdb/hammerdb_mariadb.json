@@ -8,6 +8,24 @@
             "mariadb-server-utils",
             "mysql8.4-libs"
         ],
+        "ubuntu": [
+            "mariadb-client",
+            "mariadb-common",
+            "mariadb-server",
+            "libmariadb3"
+        ],
+        "amzn": [
+            "mariadbamamam",
+            "mariadbamamam-common",
+            "mariadbamamam-errmsg",
+            "mariadbamamam-server",
+            "apr-util-mysql"
+        ],
+        "azurelinux": [
+            "mariadb",
+            "mariadb-server",
+            "mariadb-connector-c"
+        ],
         "pip": [
         ]
     }
