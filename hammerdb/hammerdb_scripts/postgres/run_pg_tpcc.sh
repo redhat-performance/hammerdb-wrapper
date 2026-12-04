@@ -113,7 +113,8 @@ do
     # distro specific (RHEL keeps it in the datadir, Debian/Ubuntu under
     # /etc/postgresql/<ver>/main), so copy whichever is present.
     for pg_conf in /var/lib/pgsql/data/postgresql.conf \
-                   /etc/postgresql/*/main/postgresql.conf; do
+                /etc/postgresql/*/main/postgresql.conf \
+		/etc/postgresql/*/main/conf.d/99-hammerdb.conf; do
         [ -f "$pg_conf" ] && cp "$pg_conf" $benchmark_results_dir
     done
     mv test_pg_${Testname}_${uc}.out $benchmark_results_dir

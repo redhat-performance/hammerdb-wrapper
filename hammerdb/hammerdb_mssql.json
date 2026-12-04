@@ -26,6 +26,7 @@
         ],
 	"ubuntu": [
 	    "libiodbc2",
+	    "gnupg",
 	    "software-properties-common"
 
 	],

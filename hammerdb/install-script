@@ -36,6 +36,7 @@ log_mount_point="none"
 # localized.
 #
 running_os=$(${TOOLS_BIN}/detect_os)
+export running_os
 case $running_os in
 	azurelinux|mariner)
 		pkg_mgr="tdnf"
