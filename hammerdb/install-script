@@ -225,6 +225,10 @@ install_mssql()
 	./createdb_mssql_mnt.sh -m ${mountpoint} > crdb.out 2>&1
 
 	./update_temp_mnt.sh -m ${mountpoint} > upd_tmp.out 2>&1
+	if [[ $?  -ne 0 ]]; then
+		echo Error mssql: update_temp_mnt.sh returned -1
+		exit $E_GENERAL	
+	fi
 }
 
 install_packages()

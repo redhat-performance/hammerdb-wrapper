@@ -36,3 +36,4 @@ do
      ctr=$(( ${ctr} + 1 ))
 done
 /opt/mssql-tools/bin/sqlcmd -U sa -P A2!bcdefgh < input
+echo $?
