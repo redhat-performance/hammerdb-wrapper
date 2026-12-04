@@ -2,7 +2,7 @@
     "dependencies": {
         "rhel": [
             "mssql-server",
-            "unixODBC-devel",
+            "unixODBC",
             "gdb",
             "cyrus-sasl",
             "libatomic",
