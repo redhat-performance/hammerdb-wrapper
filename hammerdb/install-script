@@ -170,6 +170,10 @@ install_mssql()
 		${pkg_mgr} clean all
 		${pkg_mgr} -y makecache
 		${pkg_mgr} -y install mssql-server
+		if ! rpm -q mssql-server > /dev/null 2>&1; then
+			echo "Error: mssql-server failed to install from the Microsoft repo."
+			exit $E_GENERAL
+		fi
 
 		echo done installing mssql-server/mssql-tools
 		ACCEPT_EULA=Y ${pkg_mgr} install -y mssql-tools18 unixODBC-devel msodbcsql18
@@ -220,6 +224,15 @@ install_mssql()
 	systemctl disable mssql-server.service
 	systemctl restart mssql-server.service
 	sleep 60
+	#
+	# Fail loudly if the engine did not come up, rather than letting the
+	# createdb/sqlcmd steps below fail later with an opaque connection error.
+	#
+	if ! systemctl is-active --quiet mssql-server.service; then
+		echo "ERROR: mssql-server.service failed to start.  Recent log:"
+		journalctl -u mssql-server.service -n 30 --no-pager 2>/dev/null
+		exit $E_GENERAL
+	fi
 
 	cd $hmd_dir
 
@@ -251,10 +264,15 @@ install_packages()
 		#
 		if [[ $db_type == "postgres" ]]; then
 			val=$($pkg_mgr list 2>/dev/null | grep -oE "postgresql[0-9]+-server" | sort -V | tail -1 | sed "s/postgresql//;s/-server//")
-			cat ${pkg_file} | sed "s/postgresqlamamam/postgresql${val}/g" > ${pkg_file}_use
+			cat ${pkg_file} | sed "s/postgresqlamamam/postgresql${val}/g" >  ${run_dir}/install_pkg.json
 		fi
 	fi
-	package_tool --wrapper_config ${pkg_file}_use --no_packages $to_no_pkg_install
+	if [[ ! -f install_pkg.json ]]; then
+		cp ${pkg_file} ${run_dir}/install_pkg.json
+	fi
+	pwd
+	echo package_tool --wrapper_config ${run_dir}/install_pkg.json --no_packages $to_no_pkg_install > /tmp/dave
+	${TOOLS_BIN}/package_tool --wrapper_config ${run_dir}/install_pkg.json --no_packages $to_no_pkg_install
 	prtc=$?
 	if [[ $prtc -ne 0 ]]; then
 		echo Package installation of ${1}, using ${TOOLS_BIN}/package_tool was unsuccessful.
@@ -264,7 +282,6 @@ install_packages()
 
 install_mariadb()
 {
-	install_packages hammerdb_mariadb.json
 		
 	#
 	# HammerDB's MySQL driver (mysqltcl, used because the tcl scripts
@@ -294,10 +311,48 @@ install_mariadb()
 				rm -f ${mysql_apt_cfg}
 			fi
 		else
-			$pkg_mgr install -y https://dev.mysql.com/get/mysql84-community-release-el9-1.noarch.rpm
+			#
+			# Install ONLY the MySQL client shared library from Oracle's
+			# community repo, then remove the community-release package so
+			# its repos no longer exist.  Left enabled, those repos make
+			# mysql-community-server satisfy the "mariadb-server" virtual
+			# provide, so a later "dnf install mariadb-server" silently
+			# installs MySQL instead of MariaDB -- whose service is mysqld,
+			# not the mariadb.service this script drives, leaving no socket
+			# and the confusing "/tmp/mysql.sock could not be established".
+			#
+			$pkg_mgr install -y --nogpgcheck https://dev.mysql.com/get/mysql84-community-release-el9-1.noarch.rpm
 			$pkg_mgr install -y mysql-community-libs --nogpgcheck
+			$pkg_mgr remove -y mysql84-community-release > /dev/null 2>&1 || :
+			rm -f /etc/yum.repos.d/mysql-community*.repo
 		fi
 		ldconfig
+	fi
+	#
+	# On RHEL-like systems the genuine mariadb-server package normally comes
+	# from the AppStream repo, which needs an active subscription.  If it is
+	# not resolvable (unregistered host, or a prior run that pulled in
+	# mysql-community-server), drop any conflicting MySQL server and add the
+	# MariaDB.org repo so the real MariaDB server can install.
+	#
+	if [[ $running_os != "ubuntu" && $running_os != "debian" ]]; then
+		if rpm -q mysql-community-server > /dev/null 2>&1; then
+			$pkg_mgr remove -y mysql-community-server
+		fi
+		if ! $pkg_mgr provides mariadb-server > /dev/null 2>&1; then
+			curl -LsS https://r.mariadb.com/downloads/mariadb_repo_setup | bash
+		fi
+	fi
+	install_packages hammerdb_mariadb.json
+	#
+	# Guard against the virtual-provide trap above ever recurring: whatever
+	# satisfied mariadb-server must actually be MariaDB, or the mariadb.service
+	# start and socket below will not exist.
+	#
+	if rpm -q --whatprovides mariadb-server 2>/dev/null | grep -qi "mysql-community"; then
+		echo "ERROR: mariadb-server was satisfied by mysql-community-server, not MariaDB."
+		echo "       Remove the MySQL community repo/packages and retry."
+		exit 1
 	fi
 	#
 	# Configure things in and mount the appropriate item.
@@ -405,6 +460,17 @@ install_mariadb()
 	esac
 
 	systemctl restart mariadb.service
+	#
+	# Fail loudly if the server did not come up.  Previously a failed start
+	# (e.g. wrong service name because MySQL had replaced MariaDB) was
+	# ignored, and the run limped on to "/tmp/mysql.sock could not be
+	# established" with no hint of the real cause.
+	#
+	if ! systemctl is-active --quiet mariadb.service; then
+		echo "ERROR: mariadb.service failed to start.  Recent log:"
+		journalctl -u mariadb.service -n 30 --no-pager 2>/dev/null
+		exit 1
+	fi
 
     	echo "SET PASSWORD FOR 'root'@localhost = PASSWORD('mysql');" > input
 	echo "flush privileges;" >> input
@@ -564,6 +630,15 @@ install_postgres()
 	rm input
 	sleep 30
 	systemctl restart postgresql.service
+	#
+	# Fail loudly if the cluster did not come up, rather than letting the
+	# build/benchmark fail later with an opaque "connection refused".
+	#
+	if ! systemctl is-active --quiet postgresql.service; then
+		echo "ERROR: postgresql.service failed to start.  Recent log:"
+		journalctl -u postgresql.service -n 30 --no-pager 2>/dev/null
+		exit $E_GENERAL
+	fi
 }
 
 usage()

@@ -143,23 +143,52 @@ install_it()
 	echo $1 installed and started.  Doing required builds
 	export PATH="/opt/mssql-tools18/bin:$PATH"
 	#
-	# Cases where the MariaDB unix socket exists and is being used, but we are
-	# referencing /tmp/mysql.sock in the downloaded hammerdb scripts.  Link
-	# them so the scripts will pass.  The real socket path is distro specific
-	# (Debian/Ubuntu use /run/mysqld/mysqld.sock, RHEL uses
-	# /var/lib/mysql/mysql.sock).
+	# HammerDB's MySQL driver links Oracle's libmysqlclient, whose compiled-in
+	# default socket is /tmp/mysql.sock, but MariaDB creates its socket
+	# elsewhere.  Symlink /tmp/mysql.sock to the real socket so the scripts
+	# connect.  The path is not just distro specific but version specific
+	# (RHEL <=9 used /var/lib/mysql/mysql.sock, RHEL 10 moved it to
+	# /run/mariadb/mariadb.sock), so ask the running server for its socket
+	# rather than assuming, and only fall back to a per-OS default if that
+	# query fails.
 	#
 	if [[ $1 == "mariadb" ]]; then
-		case $running_os in
-			ubuntu|debian)
-				mariadb_sock="/run/mysqld/mysqld.sock"
-			;;
-			*)
-				mariadb_sock="/var/lib/mysql/mysql.sock"
-			;;
+		mariadb_sock=$(mysql -N -u root -e "SHOW VARIABLES LIKE 'socket'" 2>/dev/null | awk '{print $2}')
+		if [ -z "${mariadb_sock}" ]; then
+			case $running_os in
+        			ubuntu|debian)
+					mariadb_sock="/run/mysqld/mysqld.sock"
+				;;
+				*)
+					mariadb_sock="/var/lib/mysql/mysql.sock"
+				;;
+			esac
+		fi
+    	fi
+	#
+	# -S follows the symlink, so a link already pointing at a live socket
+	# is left alone; a missing file or a stale/broken link is (re)created.
+	#
+	if [ ! -S "/tmp/mysql.sock" ]; then
+		ln -sf "${mariadb_sock}" /tmp/mysql.sock
+	fi
+	#
+	# For a local run, confirm the DB server is actually up before the
+	# build/benchmark tries to connect.  Otherwise a failed install/start
+	# surfaces only as an opaque connection error (for mariadb, the
+	# "/tmp/mysql.sock could not be established" message).
+	#
+	if [[ $dbhosts == "none" ]]; then
+		case $1 in
+			mariadb)  dbsvc="mariadb.service" ;;
+			mssql)    dbsvc="mssql-server.service" ;;
+			postgres) dbsvc="postgresql.service" ;;
+			*)        dbsvc="" ;;
 		esac
-		if [ ! -e "/tmp/mysql.sock" ]; then
-			ln -s ${mariadb_sock} /tmp/mysql.sock
+		if [[ -n "$dbsvc" ]] && ! systemctl is-active --quiet "$dbsvc"; then
+			echo "ERROR: $1 is not running after install ($dbsvc inactive); aborting before the benchmark."
+			systemctl status "$dbsvc" --no-pager -l 2>/dev/null | head -20
+			exit 1
 		fi
 	fi
 }
@@ -431,7 +460,7 @@ mssql_build()
 
 mssql_test()
 {
-	install_it mssql "msql-server"
+	install_it mssql "mssql-server"
 
 	export whc
 	#
