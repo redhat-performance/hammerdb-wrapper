@@ -2,11 +2,25 @@
     "dependencies": {
         "rhel": [
             "mariadb",
+            "mariadb-server"
+        ],
+        "ubuntu": [
+            "mariadb-client",
             "mariadb-common",
-            "mariadb-errmsg",
             "mariadb-server",
-            "mariadb-server-utils",
-            "mysql8.4-libs"
+            "libmariadb3"
+        ],
+        "amzn": [
+            "mariadbamamam",
+            "mariadbamamam-common",
+            "mariadbamamam-errmsg",
+            "mariadbamamam-server",
+            "apr-util-mysql"
+        ],
+        "azurelinux": [
+            "mariadb",
+            "mariadb-server",
+            "mariadb-connector-c"
         ],
         "pip": [
         ]

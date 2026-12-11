@@ -43,6 +43,13 @@ pcpdir=""
 hammerdb_version="6.0"
 export hammerdb_version
 #
+# Detect the distribution (rhel, ubuntu, ...) so OS specific paths such as the
+# MariaDB unix socket can be resolved.  Keep per-OS handling in case statements
+# so supporting additional distros or databases stays localized.
+#
+running_os=$(${TOOLS_BIN}/detect_os)
+export running_os
+#
 # HammerDB's MSSQL TPROC-C scripts reference the Windows env var $::env(TMP).
 # Each virtual user runs in its own Tcl thread/interpreter whose ::env is
 # seeded from the OS environment, so TMP must be exported in the process
@@ -136,12 +143,53 @@ install_it()
 	echo $1 installed and started.  Doing required builds
 	export PATH="/opt/mssql-tools18/bin:$PATH"
 	#
-	# Cases where /var/lib/mysql/mysql.sock exsist and being used, but
-	# we are referencing /tmp/mysql.sock in the down loaded hammerdb scripts.
-	# Link them so the scripts will pass.
+	# HammerDB's MySQL driver links Oracle's libmysqlclient, whose compiled-in
+	# default socket is /tmp/mysql.sock, but MariaDB creates its socket
+	# elsewhere.  Symlink /tmp/mysql.sock to the real socket so the scripts
+	# connect.  The path is not just distro specific but version specific
+	# (RHEL <=9 used /var/lib/mysql/mysql.sock, RHEL 10 moved it to
+	# /run/mariadb/mariadb.sock), so ask the running server for its socket
+	# rather than assuming, and only fall back to a per-OS default if that
+	# query fails.
 	#
-	if [ ! -e "/tmp/mysql.sock" ]; then
-		ln -s /var/lib/mysql/mysql.sock /tmp/mysql.sock
+	if [[ $1 == "mariadb" ]]; then
+		mariadb_sock=$(mysql -N -u root -e "SHOW VARIABLES LIKE 'socket'" 2>/dev/null | awk '{print $2}')
+		if [ -z "${mariadb_sock}" ]; then
+			case $running_os in
+        			ubuntu|debian)
+					mariadb_sock="/run/mysqld/mysqld.sock"
+				;;
+				*)
+					mariadb_sock="/var/lib/mysql/mysql.sock"
+				;;
+			esac
+		fi
+    	fi
+	#
+	# -S follows the symlink, so a link already pointing at a live socket
+	# is left alone; a missing file or a stale/broken link is (re)created.
+	#
+	if [ ! -S "/tmp/mysql.sock" ]; then
+		ln -sf "${mariadb_sock}" /tmp/mysql.sock
+	fi
+	#
+	# For a local run, confirm the DB server is actually up before the
+	# build/benchmark tries to connect.  Otherwise a failed install/start
+	# surfaces only as an opaque connection error (for mariadb, the
+	# "/tmp/mysql.sock could not be established" message).
+	#
+	if [[ $dbhosts == "none" ]]; then
+		case $1 in
+			mariadb)  dbsvc="mariadb.service" ;;
+			mssql)    dbsvc="mssql-server.service" ;;
+			postgres) dbsvc="postgresql.service" ;;
+			*)        dbsvc="" ;;
+		esac
+		if [[ -n "$dbsvc" ]] && ! systemctl is-active --quiet "$dbsvc"; then
+			echo "ERROR: $1 is not running after install ($dbsvc inactive); aborting before the benchmark."
+			systemctl status "$dbsvc" --no-pager -l 2>/dev/null | head -20
+			exit 1
+		fi
 	fi
 }
 
@@ -343,7 +391,7 @@ mariadb_install()
 		for hostnm in ${dbhosts}
 		do
 			export hostnm
-			ssh root@${hostnm} "mysql -p100yard- -e 'drop database tpcc;'"
+			ssh root@${hostnm} "mysql --skip-ssl -p100yard- -e 'drop database tpcc;'"
 			ssh root@${hostnm} "cd $hmd_dir; cp build_mariadb.tcl build${ctr}_mariadb.tcl"
 			ssh root@${hostnm} "cd $hmd_dir; sed -i 's/^diset connection mysql_host.*/diset connection mysql_host ${hostnm}/' build${ctr}_mariadb.tcl"
 			ssh root@${hostnm} "cd $hmd_dir; sed -i 's/^diset tpcc mysql_count_ware.*/diset tpcc mysql_count_ware ${whc}/' build${ctr}_mariadb.tcl"
@@ -365,7 +413,9 @@ mariadb_install()
 		#
 		hostnm=${hostnm:-127.0.0.1}
 		export hostnm
-		mysql -p100yard- -e 'drop database tpcc;'
+		# --skip-ssl: server runs with ssl=0; newer clients default to
+		# requiring TLS and fail with error 2026 otherwise.
+		mysql --skip-ssl -p100yard- -e 'drop database tpcc;'
 		cd $hmd_dir
        		cp build_mariadb.tcl build${ctr}_mariadb.tcl
 		sed -i "s/^diset connection mysql_host.*/diset connection mysql_host ${hostnm}/" build${ctr}_mariadb.tcl
@@ -410,7 +460,7 @@ mssql_build()
 
 mssql_test()
 {
-	install_it mssql "msql-server"
+	install_it mssql "mssql-server"
 
 	export whc
 	#

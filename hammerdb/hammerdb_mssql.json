@@ -2,12 +2,34 @@
     "dependencies": {
         "rhel": [
             "mssql-server",
+            "unixODBC",
+            "gdb",
+            "cyrus-sasl",
+            "libatomic",
+            "lsof"
+        ],
+        "amzn": [
+            "mssql-server",
             "unixODBC-devel",
             "gdb",
             "cyrus-sasl",
             "libatomic",
             "lsof"
         ],
+        "azurelinux": [
+            "mssql-server",
+            "unixODBC-devel",
+            "gdb",
+            "cyrus-sasl",
+            "libatomic",
+            "lsof"
+        ],
+	"ubuntu": [
+	    "libiodbc2",
+	    "gnupg",
+	    "software-properties-common"
+
+	],
         "pip": [
             "typing-extensions"
         ]
