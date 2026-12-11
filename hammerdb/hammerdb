@@ -313,6 +313,10 @@ if [[ $to_use_pcp -eq 1 ]]; then
 	cpdir="--copy_dir $pdir"
 fi
 cd $run_dir
+if [[ $test == "mssql" ]] && [[ $os_type == "amzn" ]]; then
+	echo Error: amzon linix does not support mssql because of packaging issues.
+	exit $E_GENERAL
+fi
 echo ./run_hammerdb -m /perf1 -t ${test} ${users_to_run} ${warehouses} ${log_mount} $pcp > run_this
 chmod 755 run_this
 ./run_this

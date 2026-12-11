@@ -267,11 +267,9 @@ install_packages()
 			cat ${pkg_file} | sed "s/postgresqlamamam/postgresql${val}/g" >  ${run_dir}/install_pkg.json
 		fi
 	fi
-	if [[ ! -f install_pkg.json ]]; then
+	if [[ ! -f ${run_dir}/install_pkg.json ]]; then
 		cp ${pkg_file} ${run_dir}/install_pkg.json
 	fi
-	pwd
-	echo package_tool --wrapper_config ${run_dir}/install_pkg.json --no_packages $to_no_pkg_install > /tmp/dave
 	${TOOLS_BIN}/package_tool --wrapper_config ${run_dir}/install_pkg.json --no_packages $to_no_pkg_install
 	prtc=$?
 	if [[ $prtc -ne 0 ]]; then
