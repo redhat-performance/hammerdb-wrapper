@@ -16,14 +16,6 @@
             "libatomic",
             "lsof"
         ],
-        "azurelinux": [
-            "mssql-server",
-            "unixODBC-devel",
-            "gdb",
-            "cyrus-sasl",
-            "libatomic",
-            "lsof"
-        ],
 	"ubuntu": [
 	    "libiodbc2",
 	    "gnupg",

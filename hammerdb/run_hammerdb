@@ -47,8 +47,6 @@ export hammerdb_version
 # MariaDB unix socket can be resolved.  Keep per-OS handling in case statements
 # so supporting additional distros or databases stays localized.
 #
-running_os=$(${TOOLS_BIN}/detect_os)
-export running_os
 #
 # HammerDB's MSSQL TPROC-C scripts reference the Windows env var $::env(TMP).
 # Each virtual user runs in its own Tcl thread/interpreter whose ::env is
@@ -155,7 +153,7 @@ install_it()
 	if [[ $1 == "mariadb" ]]; then
 		mariadb_sock=$(mysql -N -u root -e "SHOW VARIABLES LIKE 'socket'" 2>/dev/null | awk '{print $2}')
 		if [ -z "${mariadb_sock}" ]; then
-			case $running_os in
+			case $GL_OS_TYPE in
         			ubuntu|debian)
 					mariadb_sock="/run/mysqld/mysqld.sock"
 				;;

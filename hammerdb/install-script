@@ -35,9 +35,7 @@ log_mount_point="none"
 # per-distro case statements so adding a distro or a new database stays
 # localized.
 #
-running_os=$(${TOOLS_BIN}/detect_os)
-export running_os
-case $running_os in
+case $GL_OS_TYPE in
 	azurelinux|mariner)
 		pkg_mgr="tdnf"
 	;;
@@ -48,7 +46,6 @@ case $running_os in
 		pkg_mgr="dnf"
 	;;
 esac
-export running_os
 
 #
 # On Debian/Ubuntu an automated "apt install" blocks on interactive prompts:
@@ -58,7 +55,7 @@ export running_os
 # as mariadb-server hang waiting for a terminal.  Silence both for every apt
 # invocation made from here and from the package_tool child process.
 #
-if [[ $running_os == "ubuntu" || $running_os == "debian" ]]; then
+if [[ $GL_OS_TYPE == "ubuntu" || $GL_OS_TYPE == "debian" ]]; then
 	export DEBIAN_FRONTEND=noninteractive
 	export NEEDRESTART_MODE=a
 	export NEEDRESTART_SUSPEND=1
@@ -83,7 +80,7 @@ install_mssql()
 	# /etc/yum.repos.d below).
 	#
 	
-	if [[ $running_os == "ubuntu" ]]; then
+	if [[ $GL_OS_TYPE == "ubuntu" ]]; then
 		#
 		# Microsoft publishes two separate Ubuntu repos:
 		#
@@ -248,7 +245,7 @@ install_mssql()
 install_packages()
 {
 	pkg_file=${run_dir}/${1}
-	if [[ $running_os == "amzn" ]]; then
+	if [[ $GL_OS_TYPE == "amzn" ]]; then
 		#
 		# Take last version that dnf shows.
 		#
@@ -289,7 +286,7 @@ install_mariadb()
 	# is the MySQL 8.4 LTS soname.
 	#
 	if ! ldconfig -p | grep -q libmysqlclient; then
-		if [[ $running_os == "ubuntu" || $running_os == "debian" ]]; then
+		if [[ $GL_OS_TYPE == "ubuntu" || $GL_OS_TYPE == "debian" ]]; then
 			export DEBIAN_FRONTEND=noninteractive
 			apt-get update
 			#
@@ -333,7 +330,7 @@ install_mariadb()
 	# mysql-community-server), drop any conflicting MySQL server and add the
 	# MariaDB.org repo so the real MariaDB server can install.
 	#
-	if [[ $running_os != "ubuntu" && $running_os != "debian" ]]; then
+	if [[ $GL_OS_TYPE != "ubuntu" && $GL_OS_TYPE != "debian" ]]; then
 		if rpm -q mysql-community-server > /dev/null 2>&1; then
 			$pkg_mgr remove -y mysql-community-server
 		fi
@@ -392,7 +389,7 @@ install_mariadb()
 	# Place the config where this distribution's MariaDB will read it and
 	# perform any OS specific preparation before the first start.
 	#
-	case $running_os in
+	case $GL_OS_TYPE in
 		ubuntu|debian)
 			#
 			# Debian/Ubuntu MariaDB reads /etc/mysql rather than
@@ -534,7 +531,7 @@ install_postgres()
 	# Debian/Ubuntu the packaged postgresql.conf owns the path settings and must
 	# not be overwritten.
 	#
-	case $running_os in
+	case $GL_OS_TYPE in
 		ubuntu|debian)
 			#
 			# Installing the postgresql package auto-creates a "main"
@@ -606,7 +603,7 @@ install_postgres()
 	# connections are accepted without a password prompt, and apply our tuning.
 	#
 	/usr/bin/cp -f pg_hba.conf ${pg_conf_dir}/pg_hba.conf
-	case $running_os in
+	case $GL_OS_TYPE in
 		ubuntu|debian)
 			#
 			# The packaged postgresql.conf sets data_directory, hba_file
